@@ -69,7 +69,6 @@
       animation: glitchShake 0.18s infinite;
     }
 
-    /* Sidebar */
     .sidebar {
       width: 260px;
       min-width: 260px;
@@ -194,7 +193,6 @@
 
     .promo-btn:hover { background: var(--bg-hover); }
 
-    /* Main */
     .main {
       flex: 1;
       display: flex;
@@ -309,7 +307,6 @@
       50% { opacity: 1; transform: scale(1.15); }
     }
 
-    /* Composer */
     .composer-wrap {
       width: 100%;
       max-width: 760px;
@@ -406,7 +403,6 @@
       font-weight: 600;
     }
 
-    /* Overlays */
     .overlay {
       display: none;
       position: fixed;
@@ -467,7 +463,6 @@
       cursor: pointer;
     }
 
-    /* Ban & Screamer */
     .ban-screen {
       display: none;
       position: fixed;
@@ -498,10 +493,9 @@
     }
     .screamer-screen.active { display: flex; }
 
-    /* ADMIN PANEL */
     .admin-panel {
       width: 100%;
-      max-width: 1020px;
+      max-width: 1040px;
       height: 88vh;
       background: #101014;
       color: #f4f4f5;
@@ -513,13 +507,14 @@
     }
 
     .admin-sidebar {
-      width: 280px;
+      width: 295px;
       background: #16161b;
       border-right: 1px solid #27272f;
       display: flex;
       flex-direction: column;
       padding: 14px;
       gap: 10px;
+      overflow-y: auto;
     }
 
     .link-gen-box {
@@ -528,6 +523,18 @@
       border-radius: 12px;
       padding: 10px;
       font-size: 12px;
+    }
+
+    .lookup-status {
+      margin-top: 7px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      background: #14141a;
+      border: 1px solid #2c2c38;
+      color: #cbd5e1;
+      white-space: pre-line;
     }
 
     .user-chip {
@@ -649,7 +656,7 @@
       .sidebar { display: none; }
       .workspace.has-messages .composer-wrap { left: 50%; width: calc(100% - 24px); }
       .admin-panel { flex-direction: column; height: 94vh; }
-      .admin-sidebar { width: 100%; height: 220px; border-right: none; border-bottom: 1px solid #27272f; overflow-y: auto; }
+      .admin-sidebar { width: 100%; height: 240px; border-right: none; border-bottom: 1px solid #27272f; overflow-y: auto; }
     }
   </style>
 </head>
@@ -728,7 +735,6 @@
     </div>
   </main>
 
-  <!-- Бан екран -->
   <div class="ban-screen" id="banScreen">
     <div style="font-size:60px; margin-bottom:12px;">⛔</div>
     <h1 style="font-size:26px; margin-bottom:10px;">Акаунт заблоковано</h1>
@@ -738,14 +744,12 @@
     <button class="a-btn amber" onclick="openSupport()">Звернутися в підтримку</button>
   </div>
 
-  <!-- Скример -->
   <div class="screamer-screen" id="screamerScreen">
     <div style="font-size:80px;">⚠️</div>
     <h1 style="font-size:34px; margin:10px 0;">КРИТИЧНА ПОМИЛКА СИСТЕМИ!</h1>
     <p style="font-size:18px;">Виявлено несанкціонований доступ до пристрою...</p>
   </div>
 
-  <!-- Вікно входу -->
   <div class="overlay open" id="authOverlay">
     <div class="modal-card">
       <h2>Вхід у ChatGPT</h2>
@@ -759,7 +763,6 @@
     </div>
   </div>
 
-  <!-- Підтримка -->
   <div class="overlay" id="supportOverlay">
     <div class="modal-card">
       <h2>Служба підтримки</h2>
@@ -772,7 +775,6 @@
     </div>
   </div>
 
-  <!-- Пароль від адмінки -->
   <div class="overlay" id="passOverlay">
     <div class="modal-card" style="background:#18181b; color:#fff; border:1px solid #3f3f46;">
       <h2>🔒 Адмін-панель</h2>
@@ -785,17 +787,17 @@
     </div>
   </div>
 
-  <!-- АДМІНКА -->
   <div class="overlay" id="adminOverlay">
     <div class="admin-panel">
       <div class="admin-sidebar">
         <div class="link-gen-box">
-          <div style="color:#38bdf8; font-weight:700; margin-bottom:6px;">➕ Додати друга по IP:</div>
+          <div style="color:#38bdf8; font-weight:700; margin-bottom:6px;">🔎 Перевірка та додавання по IP:</div>
           <input
             id="manualIpInput"
             class="admin-input"
             style="padding:7px 9px; font-size:12px; margin-bottom:6px; width:100%;"
-            placeholder="Введіть IP друга (напр. 192.168.1.10)"
+            placeholder="Введіть IP або цифру друга..."
+            oninput="previewIpLookup()"
             onkeydown="if(event.key==='Enter') addUserByIp()"
           />
           <input
@@ -805,7 +807,11 @@
             placeholder="Ім'я друга (необов'язково)"
             onkeydown="if(event.key==='Enter') addUserByIp()"
           />
-          <button class="a-btn green" style="width:100%;" onclick="addUserByIp()">+ Додати по IP і підключити</button>
+          <div style="display:flex; gap:6px;">
+            <button class="a-btn blue" style="flex:1;" onclick="previewIpLookup()">Перевірити IP</button>
+            <button class="a-btn green" style="flex:1;" onclick="addUserByIp()">Відкрити чат</button>
+          </div>
+          <div class="lookup-status" id="ipLookupResult">Введіть IP, щоб перевірити чи є він у базі та чи знайдено чат.</div>
         </div>
 
         <div class="link-gen-box">
@@ -814,14 +820,14 @@
           <div id="generatedLinkPreview" style="margin-top:6px; font-size:11px; color:#93c5fd; word-break:break-all;"></div>
         </div>
 
-        <div style="font-size:12.5px; color:#a1a1aa; font-weight:600;">🌐 Хто зайшов (IP):</div>
+        <div style="font-size:12.5px; color:#a1a1aa; font-weight:600;">🌐 Хто зайшов (IP та чати):</div>
         <div id="adminUserList" style="flex:1; overflow-y:auto;"></div>
       </div>
 
       <div class="admin-main">
         <div class="admin-topbar">
           <div>
-            <strong id="selectedUserTitle">Оберіть користувача зліва або додайте по IP</strong>
+            <strong id="selectedUserTitle">Оберіть користувача зліва або перевірте IP</strong>
             <span id="selectedUserIpBadge" style="font-size:12.5px; color:#38bdf8; margin-left:8px; font-weight:700;"></span>
           </div>
           <div style="display:flex; gap:6px;">
@@ -844,7 +850,7 @@
 
         <div class="admin-feed" id="adminFeed">
           <div style="color:#71717a; text-align:center; margin-top:40px;">
-            Додайте друга за його <b>IP</b> у блоці зліва або оберіть зі списку, щоб бачити повідомлення та керувати чатом.
+            Введіть IP зліва для реальної перевірки бази або оберіть користувача зі списку, щоб побачити знайдений чат і повідомлення.
           </div>
         </div>
 
@@ -899,7 +905,7 @@
     }
 
     function ipKey(ip) {
-      return 'ip_' + String(ip || 'unknown').replace(/[^a-zA-Z0-9]/g, '_');
+      return 'ip_' + String(ip || 'unknown').trim().replace(/[^a-zA-Z0-9]/g, '_');
     }
 
     let usersByKey = {};
@@ -1309,7 +1315,6 @@
       alert('Повідомлення надіслано в підтримку!');
     }
 
-    // ================= АДМІНКА (ПАРОЛЬ: kyrylo) =================
     function requestAdminOpen() {
       if (adminAuthenticated) {
         openAdminPanel();
@@ -1330,31 +1335,79 @@
       }
     }
 
+    function findMatchingEntriesByIp(queryIp) {
+      const clean = String(queryIp || '').trim();
+      if (!clean) return [];
+      const targetIk = ipKey(clean);
+      return Object.values(usersByKey).filter((u) => {
+        const uIp = String(u.ip || '').trim();
+        return uIp === clean || uIp.includes(clean) || u.key === targetIk;
+      });
+    }
+
+    function previewIpLookup() {
+      const raw = document.getElementById('manualIpInput').value.trim();
+      const statusEl = document.getElementById('ipLookupResult');
+      if (!raw) {
+        statusEl.textContent = 'Введіть IP, щоб перевірити чи є він у базі та чи знайдено чат.';
+        return;
+      }
+
+      const matches = findMatchingEntriesByIp(raw);
+      if (matches.length > 0) {
+        const best = matches[0];
+        const msgCount = matches.reduce((acc, item) => acc + (item.history ? item.history.length : 0), 0);
+        statusEl.style.borderColor = '#16a34a';
+        statusEl.style.color = '#86efac';
+        statusEl.textContent =
+          `✅ IP знайдено в базі (${matches.length} запис.)\n` +
+          `Профіль: ${best.name} | IP: ${best.ip}\n` +
+          `Чат і повідомлень знайдено: ${msgCount}`;
+      } else {
+        statusEl.style.borderColor = '#f59e0b';
+        statusEl.style.color = '#fcd34d';
+        statusEl.textContent =
+          `⚠️ Точного запису з IP "${raw}" ще немає в базі.\n` +
+          `Натисніть "Відкрити чат", щоб створити гілку за цим IP та слухати повідомлення.`;
+      }
+    }
+
     function addUserByIp() {
       const ipVal = document.getElementById('manualIpInput').value.trim();
-      const nameVal = document.getElementById('manualNameInput').value.trim() || ('IP ' + ipVal);
+      const nameVal = document.getElementById('manualNameInput').value.trim();
       if (!ipVal) return alert('Введіть IP друга!');
 
-      const k = ipKey(ipVal);
+      const existing = findMatchingEntriesByIp(ipVal);
+      const k = existing.length > 0 ? existing[0].key : ipKey(ipVal);
+      const resolvedName = nameVal || (existing[0] && existing[0].name) || ('IP ' + ipVal);
+
       const record = {
-        uid: k,
-        ip: ipVal,
-        name: nameVal,
+        uid: (existing[0] && existing[0].uid) || k,
+        ip: (existing[0] && existing[0].ip) || ipVal,
+        name: resolvedName,
         lastSeen: Date.now()
       };
 
       hub.get('users').get(k).put(record);
+      hub.get('users').get(ipKey(ipVal)).put(record);
       ensureUserEntry(k, record);
+
       subscribeAdminToKey(k, k);
+      subscribeAdminToKey(ipKey(ipVal), k);
+      if (record.uid) subscribeAdminToKey(record.uid, k);
 
       selectedAdminKey = k;
       connectedUserKey = k;
       renderAdminUserList();
       renderAdminFeed();
+      previewIpLookup();
 
-      document.getElementById('manualIpInput').value = '';
-      document.getElementById('manualNameInput').value = '';
-      alert(`Додано та підключено до IP: ${ipVal}`);
+      const msgCount = usersByKey[k].history.length;
+      alert(
+        existing.length > 0
+          ? `Знайдено існуючий запис (${record.ip})! Чат відкрито, повідомлень у гілці: ${msgCount}.`
+          : `Створено та підключено чат за IP: ${record.ip}.`
+      );
     }
 
     function ensureUserEntry(key, u = {}) {
@@ -1371,8 +1424,10 @@
           history: []
         };
       } else {
-        if (u.name) usersByKey[key].name = u.name;
-        if (u.ip) usersByKey[key].ip = u.ip;
+        if (u.name && (!usersByKey[key].name || usersByKey[key].name.startsWith('IP '))) {
+          usersByKey[key].name = u.name;
+        }
+        if (u.ip && u.ip !== 'unknown') usersByKey[key].ip = u.ip;
         if (u.lastSeen && u.lastSeen > (usersByKey[key].lastSeen || 0)) usersByKey[key].lastSeen = u.lastSeen;
       }
     }
@@ -1387,11 +1442,14 @@
           ensureUserEntry(key, u);
           if (!selectedAdminKey) selectedAdminKey = key;
           renderAdminUserList();
+          previewIpLookup();
           subscribeAdminToKey(key, key);
           if (u.ip) subscribeAdminToKey(ipKey(u.ip), key);
+          if (u.uid) subscribeAdminToKey(u.uid, key);
         });
       }
       renderAdminUserList();
+      previewIpLookup();
       if (selectedAdminKey) renderAdminFeed();
     }
 
@@ -1402,8 +1460,25 @@
         if (renderedAdminMsgs[uniq]) return;
         renderedAdminMsgs[uniq] = true;
 
-        const ownerKey = usersByKey[targetUserKey] ? targetUserKey : (usersByKey[streamKey] ? streamKey : targetUserKey);
-        ensureUserEntry(ownerKey, { uid: m.uid || ownerKey, ip: m.ip || 'unknown', name: m.name || 'Гість', lastSeen: m.ts });
+        let ownerKey = targetUserKey;
+        if (!usersByKey[ownerKey]) {
+          const byIp = Object.values(usersByKey).find(
+            (item) => (m.ip && item.ip === m.ip) || (m.uid && item.uid === m.uid) || item.key === streamKey
+          );
+          ownerKey = byIp ? byIp.key : streamKey;
+        }
+
+        ensureUserEntry(ownerKey, {
+          uid: m.uid || ownerKey,
+          ip: m.ip || 'unknown',
+          name: m.name || 'Гість',
+          lastSeen: m.ts
+        });
+
+        const dup = usersByKey[ownerKey].history.some(
+          (h) => h.ts === m.ts && h.text === (m.sender === 'support' ? '🛟 [Підтримка]: ' + (m.text || '') : (m.text || ''))
+        );
+        if (dup) return;
 
         const kind = m.sender === 'bot' ? 'bot' : (m.sender === 'support' ? 'support' : 'user');
         const who = kind === 'bot'
@@ -1422,6 +1497,7 @@
         usersByKey[ownerKey].history.sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
         renderAdminUserList();
+        previewIpLookup();
         if (selectedAdminKey === ownerKey) renderAdminFeed();
       });
     }
@@ -1450,7 +1526,7 @@
           <div style="display:flex; justify-content:space-between; font-weight:700; font-size:13.5px;">
             <span>${escapeHtml(u.name)}</span><span>${flags}</span>
           </div>
-          <div style="font-size:11.5px; color:#38bdf8; margin-top:2px;">IP: ${escapeHtml(u.ip)}</div>
+          <div style="font-size:11.5px; color:#38bdf8; margin-top:2px;">IP: ${escapeHtml(u.ip)} (${u.history.length} пов.)</div>
           <div style="font-size:11.5px; color:#a1a1aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
             ${escapeHtml(last || '')}
           </div>
@@ -1479,6 +1555,7 @@
       };
       hub.get('messages').get(u.key).get(msgId).put(payload);
       if (u.ip) hub.get('messages').get(ipKey(u.ip)).get(msgId).put(payload);
+      if (u.uid) hub.get('messages').get(u.uid).get(msgId).put(payload);
       alert(`Підключено до чату користувача ${u.name} (IP: ${u.ip})`);
     }
 
@@ -1488,8 +1565,13 @@
       if (!u) return;
 
       document.getElementById('selectedUserTitle').textContent = 'Чат: ' + u.name;
-      document.getElementById('selectedUserIpBadge').textContent = 'IP: ' + u.ip;
+      document.getElementById('selectedUserIpBadge').textContent = `IP: ${u.ip} | Повідомлень: ${u.history.length}`;
       feed.innerHTML = '';
+
+      if (!u.history.length) {
+        feed.innerHTML = `<div style="color:#71717a; text-align:center; margin-top:40px;">Чат за IP <b>${escapeHtml(u.ip)}</b> підключено. Повідомлень поки немає.</div>`;
+        return;
+      }
 
       u.history.forEach((m) => {
         const div = document.createElement('div');
@@ -1525,6 +1607,7 @@
 
       hub.get('state').get(u.key).put(stateUpdate);
       if (u.ip) hub.get('state').get(ipKey(u.ip)).put(stateUpdate);
+      if (u.uid) hub.get('state').get(u.uid).put(stateUpdate);
       renderAdminUserList();
     }
 
@@ -1601,6 +1684,7 @@
 
       hub.get('messages').get(u.key).get(msgId).put(payload);
       if (u.ip) hub.get('messages').get(ipKey(u.ip)).get(msgId).put(payload);
+      if (u.uid) hub.get('messages').get(u.uid).get(msgId).put(payload);
 
       u.history.push({
         ts,
