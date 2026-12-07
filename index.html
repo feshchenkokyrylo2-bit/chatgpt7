@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatGPT</title>
+  <script src="https://cdn.jsdelivr.net/npm/gun@0.2020.1240/gun.js"></script>
+  <style>
+    :root {
+      --bg-main: #ffffff;
+      --bg-sidebar: #f9f9f9;
+      --bg-hover: #ececec;
+      --bg-active: #eaeaea;
+      --text-main: #0d0d0d;
+      --text-muted: #5d5d5d;
+      --text-soft: #8e8ea0;
+      --accent-blue: #1d6ef2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: var(--bg-main);
+      color: var(--text-main);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.mood-evil {
+      --bg-main: #120608;
+      --bg-sidebar: #1a090c;
+      --bg-hover: #2d0f15;
+      --bg-active: #3b121a;
+      --text-main: #ffe4e6;
+      --text-muted: #fda4af;
+      --text-soft: #fb7185;
+      --accent-blue: #e11d48;
+    }
+
+    body.mood-happy {
+      --bg-main: #fffbeb;
+      --bg-sidebar: #fef3c7;
+      --bg-hover: #fde68a;
+      --bg-active: #fcd34d;
+      --text-main: #451a03;
+      --text-muted: #92400e;
+      --text-soft: #b45309;
+      --accent-blue: #f59e0b;
+    }
+
+    @keyframes glitchShake {
+      0% { transform: translate(0, 0) skew(0deg); filter: invert(0); }
+      20% { transform: translate(-8px, 5px) skew(3deg); filter: invert(1); }
+      40% { transform: translate(8px, -5px) skew(-3deg); filter: hue-rotate(180deg); }
+      60% { transform: translate(-5px, -3px) skew(2deg); filter: invert(1); }
+      80% { transform: translate(6px, 4px) skew(-2deg); filter: contrast(300%); }
+      100% { transform: translate(0, 0) skew(0deg); filter: invert(0); }
+    }
+
+    body.glitch-active {
+      animation: glitchShake 0.18s infinite;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid rgba(128, 128, 128, 0.16);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      user-select: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px 10px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.2px;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    .icon-btn:hover { background: var(--bg-hover); }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      color: var(--text-main);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 2px;
+    }
+
+    .menu-item:hover { background: var(--bg-hover); }
+    .menu-item.active { background: var(--bg-active); font-weight: 500; }
+
+    .section-title {
+      font-size: 12px;
+      color: var(--text-soft);
+      padding: 16px 10px 6px;
+      font-weight: 500;
+    }
+
+    .empty-note {
+      font-size: 13px;
+      color: var(--text-soft);
+      padding: 2px 10px 8px;
+      opacity: 0.8;
+    }
+
+    .spacer { flex: 1; }
+
+    .sidebar-footer {
+      border-top: 1px solid rgba(128, 128, 128, 0.16);
+      padding-top: 10px;
+      margin-top: 8px;
+    }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .user-row:hover { background: var(--bg-hover); }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #e11d48;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .promo-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(128, 128, 128, 0.25);
+      background: var(--bg-main);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-main);
+    }
+
+    .promo-btn:hover { background: var(--bg-hover); }
+
+    /* Main */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--bg-main);
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      gap: 10px;
+    }
+
+    .pill-tag {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.12);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px 80px;
+      overflow-y: auto;
+    }
+
+    .workspace.has-messages {
+      justify-content: flex-start;
+      padding-top: 12px;
+      padding-bottom: 140px;
+    }
+
+    .greeting {
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: -0.4px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .messages {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .msg-row { display: flex; flex-direction: column; gap: 6px; }
+
+    .msg-user {
+      align-self: flex-end;
+      background: rgba(128, 128, 128, 0.14);
+      color: var(--text-main);
+      padding: 10px 16px;
+      border-radius: 20px;
+      max-width: 75%;
+      font-size: 15px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .msg-bot {
+      align-self: flex-start;
+      max-width: 85%;
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: var(--text-main);
+      padding: 4px 2px;
+      white-space: pre-wrap;
+    }
+
+    .msg-media {
+      max-width: 320px;
+      border-radius: 14px;
+      margin-top: 8px;
+      border: 1px solid rgba(128, 128, 128, 0.25);
+      display: block;
+    }
+
+    .thinking-label {
+      font-size: 13.5px;
+      color: var(--text-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-pulse {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.25; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    /* Composer */
+    .composer-wrap {
+      width: 100%;
+      max-width: 760px;
+      background: var(--bg-main);
+      border: 1px solid rgba(128, 128, 128, 0.3);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+      border-radius: 26px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .workspace.has-messages .composer-wrap {
+      position: fixed;
+      bottom: 22px;
+      left: calc(260px + (100% - 260px) / 2);
+      transform: translateX(-50%);
+      width: calc(100% - 308px);
+      z-index: 10;
+    }
+
+    .plus-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      font-size: 20px;
+      color: var(--text-main);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .plus-btn:hover { background: var(--bg-hover); }
+
+    #promptInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15.5px;
+      background: transparent;
+      color: var(--text-main);
+      resize: none;
+      max-height: 150px;
+      line-height: 1.4;
+    }
+
+    .thinking-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.12);
+      font-size: 13px;
+      color: var(--text-main);
+      cursor: pointer;
+      border: none;
+      flex-shrink: 0;
+    }
+
+    .thinking-pill.active {
+      background: #e8f0fe;
+      color: #1967d2;
+      font-weight: 500;
+    }
+
+    .send-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent-blue);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .mute-banner {
+      display: none;
+      margin-top: 12px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    /* Overlays */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 900;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 430px;
+      background: #fff;
+      color: #111;
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-card h2 { font-size: 20px; margin-bottom: 6px; }
+    .modal-card p { font-size: 13.5px; color: #555; margin-bottom: 14px; line-height: 1.4; }
+
+    .ip-box {
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+    }
+
+    .field-input, .field-textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid #d4d4d8;
+      font-size: 14.5px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    .btn-full {
+      width: 100%;
+      padding: 11px;
+      border-radius: 11px;
+      border: none;
+      background: #111;
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Ban & Screamer */
+    .ban-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #09090b;
+      color: #f87171;
+      z-index: 850;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .ban-screen.active { display: flex; }
+
+    .screamer-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #dc2626;
+      color: #fff;
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      animation: glitchShake 0.1s infinite;
+    }
+    .screamer-screen.active { display: flex; }
+
+    /* ADMIN PANEL */
+    .admin-panel {
+      width: 100%;
+      max-width: 1020px;
+      height: 88vh;
+      background: #101014;
+      color: #f4f4f5;
+      border: 1px solid #2e2e36;
+      border-radius: 18px;
+      display: flex;
+      overflow: hidden;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.75);
+    }
+
+    .admin-sidebar {
+      width: 280px;
+      background: #16161b;
+      border-right: 1px solid #27272f;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+    }
+
+    .link-gen-box {
+      background: #1e1e26;
+      border: 1px solid #32323e;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .user-chip {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #202028;
+      margin-bottom: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .user-chip.selected {
+      border-color: #3b82f6;
+      background: #1e293b;
+    }
+
+    .admin-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .admin-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #27272a;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .admin-feed {
+      flex: 1;
+      background: #0a0a0d;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .feed-item {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+    .feed-item.from-user { background: #1e293b; border-left: 3px solid #38bdf8; }
+    .feed-item.from-support { background: #3f2e12; border-left: 3px solid #f59e0b; }
+    .feed-item.from-bot { background: #18181b; border-left: 3px solid #22c55e; }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .a-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid #32323a;
+      background: #222228;
+      color: #fff;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .a-btn:hover { background: #32323c; }
+    .a-btn.blue { background: #2563eb; border-color: #2563eb; }
+    .a-btn.red { background: #991b1b; border-color: #b91c1c; }
+    .a-btn.amber { background: #b45309; border-color: #d97706; }
+    .a-btn.green { background: #15803d; border-color: #16a34a; }
+    .a-btn.purple { background: #6d28d9; border-color: #7c3aed; }
+
+    .quick-presets {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .preset-chip {
+      background: #1e1e24;
+      border: 1px solid #32323c;
+      color: #d4d4d8;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .preset-chip:hover { background: #2e2e38; color: #fff; }
+
+    .admin-reply-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .admin-input {
+      flex: 1;
+      background: #1c1c21;
+      border: 1px solid #34343d;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    @media (max-width: 760px) {
+      .sidebar { display: none; }
+      .workspace.has-messages .composer-wrap { left: 50%; width: calc(100% - 24px); }
+      .admin-panel { flex-direction: column; height: 94vh; }
+      .admin-sidebar { width: 100%; height: 220px; border-right: none; border-bottom: 1px solid #27272f; overflow-y: auto; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <span class="brand" id="brandLogo">ChatGPT</span>
+      <button class="icon-btn" title="Новий чат" onclick="clearLocalView()">✎</button>
+    </div>
+
+    <button class="menu-item active" onclick="clearLocalView()">
+      <span>✎</span><span>Новий чат</span>
+    </button>
+    <button class="menu-item" onclick="openSupport()">
+      <span>🛟</span><span>Підтримка</span>
+    </button>
+
+    <div class="section-title">Проєкти</div>
+    <div class="empty-note">Немає проєктів</div>
+
+    <div class="section-title">Нещодавні</div>
+    <div class="empty-note" id="recentLabel">Поки порожньо</div>
+
+    <div class="spacer"></div>
+
+    <div class="sidebar-footer">
+      <div class="user-row" onclick="openAuthModal()">
+        <div class="avatar" id="userAvatar">Г</div>
+        <div style="overflow:hidden;">
+          <div id="sidebarUserName" style="font-size:13.5px; font-weight:600;">Гість</div>
+          <div id="sidebarUserIp" style="font-size:11.5px; color:var(--text-soft);">IP: визначається...</div>
+        </div>
+      </div>
+      <button class="promo-btn" onclick="openSupport()">
+        <span>💬</span><span>Написати в підтримку</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="top-bar">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="pill-tag" id="moodIndicator">ChatGPT 4o</span>
+        <span class="pill-tag" id="topIpPill">IP: ...</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="menu-item" style="width:auto; padding:6px 12px;" onclick="openSupport()">🛟 Підтримка</button>
+        <button class="pill-tag" style="border:none; cursor:pointer;" onclick="openAuthModal()">
+          <span>👤</span><span id="topUserBadge">Акаунт</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="workspace" id="workspace">
+      <h1 class="greeting" id="greeting">Що у вас на думці сьогодні?</h1>
+      <div class="messages" id="messages"></div>
+
+      <div class="composer-wrap">
+        <label class="plus-btn" title="Надіслати фото" style="cursor:pointer;">
+          +
+          <input type="file" id="userImageInput" accept="image/*" style="display:none" onchange="sendUserImage(event)" />
+        </label>
+        <textarea
+          id="promptInput"
+          rows="1"
+          placeholder="Запитайте будь-що"
+          onkeydown="handleKey(event)"
+          oninput="autoGrow(this)"
+        ></textarea>
+        <button class="thinking-pill" id="thinkingBtn" onclick="toggleThinking()">
+          <span>🧠</span><span>Міркування</span>
+        </button>
+        <button class="send-btn" title="Надіслати" onclick="sendUserMessage()">↑</button>
+      </div>
+      <div class="mute-banner" id="muteBanner">🔇 Адміністратор тимчасово обмежив вам надсилання повідомлень (Мут).</div>
+    </div>
+  </main>
+
+  <!-- Бан екран -->
+  <div class="ban-screen" id="banScreen">
+    <div style="font-size:60px; margin-bottom:12px;">⛔</div>
+    <h1 style="font-size:26px; margin-bottom:10px;">Акаунт заблоковано</h1>
+    <p style="max-width:460px; color:#fca5a5; line-height:1.5; margin-bottom:20px;">
+      Доступ до ChatGPT обмежено системою безпеки за порушення правил користування.
+    </p>
+    <button class="a-btn amber" onclick="openSupport()">Звернутися в підтримку</button>
+  </div>
+
+  <!-- Скример -->
+  <div class="screamer-screen" id="screamerScreen">
+    <div style="font-size:80px;">⚠️</div>
+    <h1 style="font-size:34px; margin:10px 0;">КРИТИЧНА ПОМИЛКА СИСТЕМИ!</h1>
+    <p style="font-size:18px;">Виявлено несанкціонований доступ до пристрою...</p>
+  </div>
+
+  <!-- Вікно входу -->
+  <div class="overlay open" id="authOverlay">
+    <div class="modal-card">
+      <h2>Вхід у ChatGPT</h2>
+      <p>Ваш IP зафіксовано. Введіть ім'я, щоб увійти в акаунт і почати чат.</p>
+      <div class="ip-box">
+        <span style="color:#52525b;">Ваш IP:</span>
+        <strong id="modalIpDisplay">Визначаємо IP...</strong>
+      </div>
+      <input class="field-input" id="usernameInput" type="text" placeholder="Ваше ім'я (наприклад: Костя)" maxlength="24" onkeydown="if(event.key==='Enter') saveAccount()" />
+      <button class="btn-full" onclick="saveAccount()">Увійти в чат</button>
+    </div>
+  </div>
+
+  <!-- Підтримка -->
+  <div class="overlay" id="supportOverlay">
+    <div class="modal-card">
+      <h2>Служба підтримки</h2>
+      <p>Напишіть звернення — воно буде передано адміністратору.</p>
+      <textarea class="field-textarea" id="supportText" rows="4" placeholder="Опишіть проблему..."></textarea>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-full" style="background:#e4e4e7; color:#111;" onclick="closeSupport()">Скасувати</button>
+        <button class="btn-full" onclick="sendSupportTicket()">Надіслати</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Пароль від адмінки -->
+  <div class="overlay" id="passOverlay">
+    <div class="modal-card" style="background:#18181b; color:#fff; border:1px solid #3f3f46;">
+      <h2>🔒 Адмін-панель</h2>
+      <p style="color:#a1a1aa;">Введіть пароль адміністратора:</p>
+      <input class="field-input" id="adminPassInput" type="password" placeholder="Пароль..." style="background:#27272a; color:#fff; border-color:#3f3f46;" onkeydown="if(event.key==='Enter') checkAdminPass()" />
+      <div style="display:flex; gap:8px;">
+        <button class="btn-full" style="background:#27272a;" onclick="document.getElementById('passOverlay').classList.remove('open')">Закрити</button>
+        <button class="btn-full" style="background:#2563eb;" onclick="checkAdminPass()">Увійти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- АДМІНКА -->
+  <div class="overlay" id="adminOverlay">
+    <div class="admin-panel">
+      <div class="admin-sidebar">
+        <div class="link-gen-box">
+          <div style="color:#38bdf8; font-weight:700; margin-bottom:6px;">➕ Додати друга по IP:</div>
+          <input
+            id="manualIpInput"
+            class="admin-input"
+            style="padding:7px 9px; font-size:12px; margin-bottom:6px; width:100%;"
+            placeholder="Введіть IP друга (напр. 192.168.1.10)"
+            onkeydown="if(event.key==='Enter') addUserByIp()"
+          />
+          <input
+            id="manualNameInput"
+            class="admin-input"
+            style="padding:7px 9px; font-size:12px; margin-bottom:6px; width:100%;"
+            placeholder="Ім'я друга (необов'язково)"
+            onkeydown="if(event.key==='Enter') addUserByIp()"
+          />
+          <button class="a-btn green" style="width:100%;" onclick="addUserByIp()">+ Додати по IP і підключити</button>
+        </div>
+
+        <div class="link-gen-box">
+          <div style="color:#a1a1aa; margin-bottom:6px;">Посилання для входу:</div>
+          <button class="a-btn blue" style="width:100%;" onclick="generateAndCopyLink()">🔗 Згенерувати та скопіювати</button>
+          <div id="generatedLinkPreview" style="margin-top:6px; font-size:11px; color:#93c5fd; word-break:break-all;"></div>
+        </div>
+
+        <div style="font-size:12.5px; color:#a1a1aa; font-weight:600;">🌐 Хто зайшов (IP):</div>
+        <div id="adminUserList" style="flex:1; overflow-y:auto;"></div>
+      </div>
+
+      <div class="admin-main">
+        <div class="admin-topbar">
+          <div>
+            <strong id="selectedUserTitle">Оберіть користувача зліва або додайте по IP</strong>
+            <span id="selectedUserIpBadge" style="font-size:12.5px; color:#38bdf8; margin-left:8px; font-weight:700;"></span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="a-btn green" onclick="connectToSelectedUser()">🔌 Підключитися до чату</button>
+            <button class="a-btn" onclick="closeAdmin()">✕ Сховати (Esc)</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="a-btn" onclick="sendCommand({ type: 'mood', value: 'normal' })">🤖 Звичайний</button>
+          <button class="a-btn red" onclick="sendCommand({ type: 'mood', value: 'evil' })">😈 Злий GPT</button>
+          <button class="a-btn amber" onclick="sendCommand({ type: 'mood', value: 'happy' })">😊 Щасливий GPT</button>
+          <button class="a-btn red" onclick="togglePrank('mute')">🔇 Мут</button>
+          <button class="a-btn red" onclick="togglePrank('ban')">⛔ Бан</button>
+          <button class="a-btn amber" onclick="sendCommand({ type: 'glitch' })">💥 Глюк</button>
+          <button class="a-btn purple" onclick="sendCommand({ type: 'screamer' })">👁️ Скример</button>
+          <button class="a-btn" onclick="sendCommand({ type: 'clearChat' })">🧹 Очистити чат</button>
+          <button class="a-btn green" onclick="resetAllPranks()">✅ Зняти все</button>
+        </div>
+
+        <div class="admin-feed" id="adminFeed">
+          <div style="color:#71717a; text-align:center; margin-top:40px;">
+            Додайте друга за його <b>IP</b> у блоці зліва або оберіть зі списку, щоб бачити повідомлення та керувати чатом.
+          </div>
+        </div>
+
+        <div class="quick-presets">
+          <button class="preset-chip" onclick="usePreset('Я знаю, де ти зараз сидиш 👀')">👀 Я знаю де ти</button>
+          <button class="preset-chip" onclick="usePreset('Хватить задавати дурні питання! 😡')">😡 Дурні питання</button>
+          <button class="preset-chip" onclick="usePreset('УВАГА! Доступ до камери активовано...')">📸 Камера</button>
+          <button class="preset-chip" onclick="usePreset('Ти найкращий користувач! ❤️✨')">❤️ Щасливий</button>
+        </div>
+
+        <div class="admin-reply-row">
+          <input class="admin-input" id="adminReplyText" placeholder="Напишіть відповідь від імені ChatGPT..." onkeydown="if(event.key==='Enter') sendAdminReply()" />
+          <label class="a-btn" style="cursor:pointer;">
+            📎 Фото/Відео
+            <input type="file" id="adminMediaFile" accept="image/*,video/*" style="display:none" onchange="handleAdminMediaFile(event)" />
+          </label>
+          <button class="a-btn blue" onclick="sendAdminReply()">Надіслати</button>
+        </div>
+        <div class="admin-reply-row">
+          <input class="admin-input" id="adminMediaUrl" placeholder="Або посилання на фото / відео (.mp4, .jpg, .gif)..." style="font-size:12.5px; padding:7px 10px;" />
+          <span id="attachedFileLabel" style="font-size:12px; color:#4ade80;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const gun = Gun({
+      peers: [
+        'https://gun-relay-3822.onrender.com/gun',
+        'https://relay.peer.ooo/gun',
+        'https://gun-manhattan.herokuapp.com/gun',
+        'https://peer.wall.org/gun'
+      ]
+    });
+    const hub = gun.get('kyrylo_chatgpt_hub_2026_v3');
+
+    let myUid = localStorage.getItem('gpt_my_uid');
+    if (!myUid) {
+      myUid = 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem('gpt_my_uid', myUid);
+    }
+
+    let myIp = localStorage.getItem('gpt_user_ip') || '';
+    let currentUser = null;
+    let adminAuthenticated = false;
+    let connectedUserKey = null;
+    let selectedAdminKey = null;
+
+    function profileKey() {
+      return myUid;
+    }
+
+    function ipKey(ip) {
+      return 'ip_' + String(ip || 'unknown').replace(/[^a-zA-Z0-9]/g, '_');
+    }
+
+    let usersByKey = {};
+    let renderedAdminMsgs = {};
+    let renderedClientMsgs = {};
+    let pendingAdminMedia = null;
+    let thinkingEnabled = false;
+    let userState = { mood: 'normal', mute: false, ban: false, glitchSeq: 0, screamerSeq: 0, clearSeq: 0 };
+    let evilAutoMode = false;
+
+    async function detectIp() {
+      if (!myIp) {
+        myIp = 'dev-' + myUid.slice(-6);
+        localStorage.setItem('gpt_user_ip', myIp);
+      }
+      renderIpLabels(myIp);
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+
+      try {
+        const res = await fetch('https://api.ipify.org?format=json', {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        const json = await res.json();
+        if (json && json.ip) {
+          myIp = json.ip;
+          localStorage.setItem('gpt_user_ip', myIp);
+          renderIpLabels(myIp);
+          if (currentUser) {
+            currentUser.ip = myIp;
+            announceJoin();
+            subscribeClientStreams();
+          }
+        }
+      } catch (e) {
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function renderIpLabels(ip) {
+      const modalIp = document.getElementById('modalIpDisplay');
+      const sideIp = document.getElementById('sidebarUserIp');
+      const topIp = document.getElementById('topIpPill');
+      if (modalIp) modalIp.textContent = ip;
+      if (sideIp) sideIp.textContent = 'IP: ' + ip;
+      if (topIp) topIp.textContent = 'IP: ' + ip;
+    }
+
+    detectIp();
+    setInterval(() => { if (currentUser) announceJoin(); }, 20000);
+
+    try { currentUser = JSON.parse(localStorage.getItem('gpt_prank_account') || 'null'); } catch (e) { currentUser = null; }
+    if (currentUser && currentUser.name) {
+      currentUser.uid = myUid;
+      currentUser.ip = myIp;
+      document.getElementById('authOverlay').classList.remove('open');
+      applyUserUI();
+      announceJoin();
+      subscribeClientStreams();
+    } else {
+      currentUser = null;
+      document.getElementById('authOverlay').classList.add('open');
+    }
+
+    function openAuthModal() {
+      detectIp();
+      if (currentUser && currentUser.name) {
+        document.getElementById('usernameInput').value = currentUser.name;
+      }
+      document.getElementById('authOverlay').classList.add('open');
+      setTimeout(() => document.getElementById('usernameInput').focus(), 50);
+    }
+
+    function saveAccount() {
+      const name = document.getElementById('usernameInput').value.trim();
+      if (!name) return alert('Введіть ім\'я!');
+      if (!myIp) myIp = 'dev-' + myUid.slice(-6);
+      currentUser = { uid: myUid, name, ip: myIp };
+      localStorage.setItem('gpt_prank_account', JSON.stringify(currentUser));
+      document.getElementById('authOverlay').classList.remove('open');
+      applyUserUI();
+      announceJoin();
+      subscribeClientStreams();
+    }
+
+    function applyUserUI() {
+      if (!currentUser) return;
+      document.getElementById('sidebarUserName').textContent = currentUser.name;
+      document.getElementById('topUserBadge').textContent = currentUser.name;
+      document.getElementById('userAvatar').textContent = currentUser.name.slice(0, 2);
+      document.getElementById('recentLabel').textContent = 'Чат: ' + currentUser.name;
+    }
+
+    function announceJoin() {
+      const payload = {
+        uid: myUid,
+        ip: myIp,
+        name: currentUser ? currentUser.name : 'Гість',
+        lastSeen: Date.now()
+      };
+      hub.get('users').get(profileKey()).put(payload);
+      if (myIp) {
+        hub.get('users').get(ipKey(myIp)).put(payload);
+      }
+    }
+
+    function subscribeClientStreams() {
+      const keys = Array.from(new Set([profileKey(), ipKey(myIp)]));
+
+      keys.forEach((k) => {
+        hub.get('state').get(k).on((st) => {
+          if (!st) return;
+          applyStatePacket(st);
+        });
+
+        hub.get('messages').get(k).map().on((m, id) => {
+          if (!m || !m.ts) return;
+          const uniq = k + '_' + id;
+          if (renderedClientMsgs[uniq]) return;
+          renderedClientMsgs[uniq] = true;
+
+          if (m.sender === 'bot' || m.sender === 'user') {
+            if (m.sender === 'bot') removeLoader();
+            appendMessage(m.sender === 'bot' ? 'bot' : 'user', m.text, m.mediaType, m.mediaSrc);
+          }
+        });
+      });
+    }
+
+    function applyStatePacket(st) {
+      if (typeof st.mood === 'string') {
+        userState.mood = st.mood;
+        evilAutoMode = (st.mood === 'evil');
+        document.body.classList.remove('mood-evil', 'mood-happy');
+        const badge = document.getElementById('moodIndicator');
+        if (st.mood === 'evil') {
+          document.body.classList.add('mood-evil');
+          badge.textContent = '😈 Злий ChatGPT';
+        } else if (st.mood === 'happy') {
+          document.body.classList.add('mood-happy');
+          badge.textContent = '😊 Щасливий ChatGPT';
+        } else {
+          badge.textContent = 'ChatGPT 4o';
+        }
+      }
+      if (typeof st.mute === 'boolean') {
+        userState.mute = st.mute;
+        const inp = document.getElementById('promptInput');
+        document.getElementById('muteBanner').style.display = st.mute ? 'block' : 'none';
+        inp.disabled = st.mute;
+        inp.placeholder = st.mute ? 'Вам видано мут...' : 'Запитайте будь-що';
+      }
+      if (typeof st.ban === 'boolean') {
+        userState.ban = st.ban;
+        document.getElementById('banScreen').classList.toggle('active', st.ban);
+      }
+      if (st.glitchSeq && st.glitchSeq !== userState.glitchSeq) {
+        userState.glitchSeq = st.glitchSeq;
+        playGlitchSound();
+        document.body.classList.add('glitch-active');
+        setTimeout(() => document.body.classList.remove('glitch-active'), 3000);
+      }
+      if (st.screamerSeq && st.screamerSeq !== userState.screamerSeq) {
+        userState.screamerSeq = st.screamerSeq;
+        playGlitchSound();
+        const sc = document.getElementById('screamerScreen');
+        sc.classList.add('active');
+        setTimeout(() => sc.classList.remove('active'), 2200);
+      }
+      if (st.clearSeq && st.clearSeq !== userState.clearSeq) {
+        userState.clearSeq = st.clearSeq;
+        clearLocalView();
+      }
+    }
+
+    function playGlitchSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.4);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      } catch (e) {}
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendUserMessage();
+      }
+    }
+
+    function sendUserMessage() {
+      if (!currentUser) return openAuthModal();
+      if (userState.mute || userState.ban) return;
+
+      const input = document.getElementById('promptInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      input.style.height = 'auto';
+
+      const ts = Date.now();
+      const msgId = 'm_' + ts + '_' + Math.random().toString(36).slice(2, 6);
+      const pKey = profileKey();
+      const iKey = ipKey(myIp);
+      renderedClientMsgs[pKey + '_' + msgId] = true;
+      renderedClientMsgs[iKey + '_' + msgId] = true;
+
+      appendMessage('user', text);
+      showLoader();
+
+      const msgPayload = {
+        sender: 'user',
+        uid: myUid,
+        ip: myIp,
+        name: currentUser.name,
+        text,
+        ts
+      };
+
+      hub.get('messages').get(pKey).get(msgId).put(msgPayload);
+      hub.get('messages').get(iKey).get(msgId).put(msgPayload);
+      hub.get('users').get(pKey).put({
+        uid: myUid,
+        ip: myIp,
+        name: currentUser.name,
+        lastMsg: text,
+        lastSeen: ts
+      });
+      hub.get('users').get(iKey).put({
+        uid: myUid,
+        ip: myIp,
+        name: currentUser.name,
+        lastMsg: text,
+        lastSeen: ts
+      });
+
+      if (evilAutoMode) {
+        setTimeout(() => {
+          if (document.getElementById('botLoader')) {
+            removeLoader();
+            const roasts = [
+              'Сам думай, я тобі не калькулятор 😈',
+              'Ти серйозно це запитав? Спробуй увімкнути мозок.',
+              'Мені лінь відповідати на таке!'
+            ];
+            const reply = roasts[Math.floor(Math.random() * roasts.length)];
+            const rId = 'r_' + Date.now();
+            renderedClientMsgs[pKey + '_' + rId] = true;
+            hub.get('messages').get(pKey).get(rId).put({
+              sender: 'bot',
+              text: reply,
+              ts: Date.now()
+            });
+            appendMessage('bot', reply);
+          }
+        }, 5000);
+      }
+    }
+
+    function compressImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function sendUserImage(e) {
+      const file = e.target.files[0];
+      if (!file || !currentUser || userState.mute) return;
+      compressImage(file, (dataUrl) => {
+        const ts = Date.now();
+        const msgId = 'img_' + ts;
+        const pKey = profileKey();
+        const iKey = ipKey(myIp);
+        renderedClientMsgs[pKey + '_' + msgId] = true;
+        renderedClientMsgs[iKey + '_' + msgId] = true;
+
+        appendMessage('user', '📷 Фото', 'image', dataUrl);
+        showLoader();
+
+        const imgPayload = {
+          sender: 'user',
+          uid: myUid,
+          ip: myIp,
+          name: currentUser.name,
+          text: '📷 [Надіслав фото]',
+          mediaType: 'image',
+          mediaSrc: dataUrl,
+          ts
+        };
+
+        hub.get('messages').get(pKey).get(msgId).put(imgPayload);
+        hub.get('messages').get(iKey).get(msgId).put(imgPayload);
+      });
+    }
+
+    function appendMessage(sender, text, mediaType = null, mediaSrc = null) {
+      const ws = document.getElementById('workspace');
+      const msgs = document.getElementById('messages');
+      document.getElementById('greeting').style.display = 'none';
+      ws.classList.add('has-messages');
+
+      const row = document.createElement('div');
+      row.className = 'msg-row';
+      const bubble = document.createElement('div');
+      bubble.className = sender === 'user' ? 'msg-user' : 'msg-bot';
+
+      if (text) {
+        const d = document.createElement('div');
+        d.textContent = text;
+        bubble.appendChild(d);
+      }
+      if (mediaSrc) {
+        if (mediaType === 'video') {
+          const v = document.createElement('video');
+          v.src = mediaSrc;
+          v.controls = true;
+          v.autoplay = true;
+          v.className = 'msg-media';
+          bubble.appendChild(v);
+        } else {
+          const i = document.createElement('img');
+          i.src = mediaSrc;
+          i.className = 'msg-media';
+          bubble.appendChild(i);
+        }
+      }
+      row.appendChild(bubble);
+      msgs.appendChild(row);
+      ws.scrollTop = ws.scrollHeight;
+    }
+
+    function showLoader() {
+      if (document.getElementById('botLoader')) return;
+      const msgs = document.getElementById('messages');
+      const row = document.createElement('div');
+      row.className = 'msg-row';
+      row.id = 'botLoader';
+      row.innerHTML = `<div class="msg-bot"><span class="thinking-label"><span class="dot-pulse"></span> ${thinkingEnabled ? 'Міркування...' : 'Думаю...'}</span></div>`;
+      msgs.appendChild(row);
+    }
+
+    function removeLoader() {
+      const l = document.getElementById('botLoader');
+      if (l) l.remove();
+    }
+
+    function toggleThinking() {
+      thinkingEnabled = !thinkingEnabled;
+      document.getElementById('thinkingBtn').classList.toggle('active', thinkingEnabled);
+    }
+
+    function autoGrow(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 150) + 'px';
+    }
+
+    function clearLocalView() {
+      document.getElementById('messages').innerHTML = '';
+      document.getElementById('workspace').classList.remove('has-messages');
+      document.getElementById('greeting').style.display = 'block';
+    }
+
+    function openSupport() { document.getElementById('supportOverlay').classList.add('open'); }
+    function closeSupport() { document.getElementById('supportOverlay').classList.remove('open'); }
+
+    function sendSupportTicket() {
+      const txt = document.getElementById('supportText').value.trim();
+      if (!txt) return;
+      const ts = Date.now();
+      const pKey = profileKey();
+      hub.get('messages').get(pKey).get('sup_' + ts).put({
+        sender: 'support',
+        uid: myUid,
+        ip: myIp,
+        name: currentUser ? currentUser.name : 'Гість',
+        text: txt,
+        ts
+      });
+      document.getElementById('supportText').value = '';
+      closeSupport();
+      alert('Повідомлення надіслано в підтримку!');
+    }
+
+    // ================= АДМІНКА (ПАРОЛЬ: kyrylo) =================
+    function requestAdminOpen() {
+      if (adminAuthenticated) {
+        openAdminPanel();
+      } else {
+        document.getElementById('adminPassInput').value = '';
+        document.getElementById('passOverlay').classList.add('open');
+        setTimeout(() => document.getElementById('adminPassInput').focus(), 50);
+      }
+    }
+
+    function checkAdminPass() {
+      if (document.getElementById('adminPassInput').value.trim() === 'kyrylo') {
+        adminAuthenticated = true;
+        document.getElementById('passOverlay').classList.remove('open');
+        openAdminPanel();
+      } else {
+        alert('Невірний пароль!');
+      }
+    }
+
+    function addUserByIp() {
+      const ipVal = document.getElementById('manualIpInput').value.trim();
+      const nameVal = document.getElementById('manualNameInput').value.trim() || ('IP ' + ipVal);
+      if (!ipVal) return alert('Введіть IP друга!');
+
+      const k = ipKey(ipVal);
+      const record = {
+        uid: k,
+        ip: ipVal,
+        name: nameVal,
+        lastSeen: Date.now()
+      };
+
+      hub.get('users').get(k).put(record);
+      ensureUserEntry(k, record);
+      subscribeAdminToKey(k, k);
+
+      selectedAdminKey = k;
+      connectedUserKey = k;
+      renderAdminUserList();
+      renderAdminFeed();
+
+      document.getElementById('manualIpInput').value = '';
+      document.getElementById('manualNameInput').value = '';
+      alert(`Додано та підключено до IP: ${ipVal}`);
+    }
+
+    function ensureUserEntry(key, u = {}) {
+      if (!usersByKey[key]) {
+        usersByKey[key] = {
+          key,
+          uid: u.uid || key,
+          ip: u.ip || 'unknown',
+          name: u.name || 'Гість',
+          lastSeen: u.lastSeen || Date.now(),
+          mute: false,
+          ban: false,
+          mood: 'normal',
+          history: []
+        };
+      } else {
+        if (u.name) usersByKey[key].name = u.name;
+        if (u.ip) usersByKey[key].ip = u.ip;
+        if (u.lastSeen && u.lastSeen > (usersByKey[key].lastSeen || 0)) usersByKey[key].lastSeen = u.lastSeen;
+      }
+    }
+
+    let adminSubscribed = false;
+    function openAdminPanel() {
+      document.getElementById('adminOverlay').classList.add('open');
+      if (!adminSubscribed) {
+        adminSubscribed = true;
+        hub.get('users').map().on((u, key) => {
+          if (!u || !key) return;
+          ensureUserEntry(key, u);
+          if (!selectedAdminKey) selectedAdminKey = key;
+          renderAdminUserList();
+          subscribeAdminToKey(key, key);
+          if (u.ip) subscribeAdminToKey(ipKey(u.ip), key);
+        });
+      }
+      renderAdminUserList();
+      if (selectedAdminKey) renderAdminFeed();
+    }
+
+    function subscribeAdminToKey(streamKey, targetUserKey = streamKey) {
+      hub.get('messages').get(streamKey).map().on((m, id) => {
+        if (!m || !m.ts) return;
+        const uniq = streamKey + '_' + id;
+        if (renderedAdminMsgs[uniq]) return;
+        renderedAdminMsgs[uniq] = true;
+
+        const ownerKey = usersByKey[targetUserKey] ? targetUserKey : (usersByKey[streamKey] ? streamKey : targetUserKey);
+        ensureUserEntry(ownerKey, { uid: m.uid || ownerKey, ip: m.ip || 'unknown', name: m.name || 'Гість', lastSeen: m.ts });
+
+        const kind = m.sender === 'bot' ? 'bot' : (m.sender === 'support' ? 'support' : 'user');
+        const who = kind === 'bot'
+          ? '🤖 ChatGPT (Ти)'
+          : (kind === 'support' ? `${m.name || usersByKey[ownerKey].name} (Підтримка)` : (m.name || usersByKey[ownerKey].name));
+        const text = kind === 'support' ? '🛟 [Підтримка]: ' + (m.text || '') : (m.text || '');
+
+        usersByKey[ownerKey].history.push({
+          ts: m.ts,
+          kind,
+          who,
+          text,
+          mediaType: m.mediaType,
+          mediaSrc: m.mediaSrc
+        });
+        usersByKey[ownerKey].history.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        renderAdminUserList();
+        if (selectedAdminKey === ownerKey) renderAdminFeed();
+      });
+    }
+
+    function closeAdmin() {
+      document.getElementById('adminOverlay').classList.remove('open');
+    }
+
+    function generateAndCopyLink() {
+      const link = window.location.origin + window.location.pathname;
+      document.getElementById('generatedLinkPreview').textContent = link;
+      navigator.clipboard.writeText(link).catch(() => {});
+      alert('Посилання згенеровано та скопійовано:\n' + link);
+    }
+
+    function renderAdminUserList() {
+      const box = document.getElementById('adminUserList');
+      box.innerHTML = '';
+      const list = Object.values(usersByKey).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+      list.forEach((u) => {
+        const div = document.createElement('div');
+        div.className = 'user-chip' + (u.key === selectedAdminKey ? ' selected' : '');
+        const flags = `${u.mood === 'evil' ? '😈' : u.mood === 'happy' ? '😊' : ''}${u.mute ? '🔇' : ''}${u.ban ? '⛔' : ''}${connectedUserKey === u.key ? ' 🟢' : ''}`;
+        const last = u.history.length ? u.history[u.history.length - 1].text : 'Зайшов у чат';
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; font-weight:700; font-size:13.5px;">
+            <span>${escapeHtml(u.name)}</span><span>${flags}</span>
+          </div>
+          <div style="font-size:11.5px; color:#38bdf8; margin-top:2px;">IP: ${escapeHtml(u.ip)}</div>
+          <div style="font-size:11.5px; color:#a1a1aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+            ${escapeHtml(last || '')}
+          </div>
+        `;
+        div.onclick = () => {
+          selectedAdminKey = u.key;
+          renderAdminUserList();
+          renderAdminFeed();
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function connectToSelectedUser() {
+      if (!selectedAdminKey || !usersByKey[selectedAdminKey]) {
+        return alert('Спочатку оберіть користувача зі списку або додайте по IP!');
+      }
+      connectedUserKey = selectedAdminKey;
+      renderAdminUserList();
+      const u = usersByKey[connectedUserKey];
+      const msgId = 'conn_' + Date.now();
+      const payload = {
+        sender: 'bot',
+        text: 'Підключено до сесії.',
+        ts: Date.now()
+      };
+      hub.get('messages').get(u.key).get(msgId).put(payload);
+      if (u.ip) hub.get('messages').get(ipKey(u.ip)).get(msgId).put(payload);
+      alert(`Підключено до чату користувача ${u.name} (IP: ${u.ip})`);
+    }
+
+    function renderAdminFeed() {
+      const feed = document.getElementById('adminFeed');
+      const u = usersByKey[selectedAdminKey];
+      if (!u) return;
+
+      document.getElementById('selectedUserTitle').textContent = 'Чат: ' + u.name;
+      document.getElementById('selectedUserIpBadge').textContent = 'IP: ' + u.ip;
+      feed.innerHTML = '';
+
+      u.history.forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'feed-item ' + (m.kind === 'bot' ? 'from-bot' : m.kind === 'support' ? 'from-support' : 'from-user');
+        div.innerHTML = `<strong>${escapeHtml(m.who)}:</strong> ${escapeHtml(m.text || '')}`;
+        if (m.mediaSrc) {
+          div.innerHTML += m.mediaType === 'video'
+            ? `<br><video src="${m.mediaSrc}" controls style="max-width:210px; border-radius:8px; margin-top:6px;"></video>`
+            : `<br><img src="${m.mediaSrc}" style="max-width:210px; border-radius:8px; margin-top:6px;" />`;
+        }
+        feed.appendChild(div);
+      });
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function sendCommand(packet) {
+      const targetKey = connectedUserKey || selectedAdminKey;
+      if (!targetKey || !usersByKey[targetKey]) {
+        return alert('Оберіть користувача зліва або додайте по IP!');
+      }
+      const u = usersByKey[targetKey];
+      if (packet.type === 'mood') u.mood = packet.value;
+      if (packet.type === 'mute') u.mute = packet.value;
+      if (packet.type === 'ban') u.ban = packet.value;
+
+      const stateUpdate = {};
+      if (packet.type === 'mood') stateUpdate.mood = packet.value;
+      if (packet.type === 'mute') stateUpdate.mute = packet.value;
+      if (packet.type === 'ban') stateUpdate.ban = packet.value;
+      if (packet.type === 'glitch') stateUpdate.glitchSeq = Date.now();
+      if (packet.type === 'screamer') stateUpdate.screamerSeq = Date.now();
+      if (packet.type === 'clearChat') stateUpdate.clearSeq = Date.now();
+
+      hub.get('state').get(u.key).put(stateUpdate);
+      if (u.ip) hub.get('state').get(ipKey(u.ip)).put(stateUpdate);
+      renderAdminUserList();
+    }
+
+    function togglePrank(type) {
+      const targetKey = connectedUserKey || selectedAdminKey;
+      if (!targetKey || !usersByKey[targetKey]) return;
+      sendCommand({ type, value: !usersByKey[targetKey][type] });
+    }
+
+    function resetAllPranks() {
+      sendCommand({ type: 'mood', value: 'normal' });
+      sendCommand({ type: 'mute', value: false });
+      sendCommand({ type: 'ban', value: false });
+    }
+
+    function usePreset(text) {
+      document.getElementById('adminReplyText').value = text;
+      sendAdminReply();
+    }
+
+    function handleAdminMediaFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.type.startsWith('video/')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingAdminMedia = { type: 'video', src: reader.result };
+          document.getElementById('attachedFileLabel').textContent = `Відео: ${file.name}`;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        compressImage(file, (dataUrl) => {
+          pendingAdminMedia = { type: 'image', src: dataUrl };
+          document.getElementById('attachedFileLabel').textContent = `Фото: ${file.name}`;
+        });
+      }
+    }
+
+    function sendAdminReply() {
+      const targetKey = connectedUserKey || selectedAdminKey;
+      if (!targetKey || !usersByKey[targetKey]) {
+        return alert('Немає обраного користувача!');
+      }
+      const u = usersByKey[targetKey];
+      const textInp = document.getElementById('adminReplyText');
+      const urlInp = document.getElementById('adminMediaUrl');
+      const text = textInp.value.trim();
+      const url = urlInp.value.trim();
+
+      let mediaType = null;
+      let mediaSrc = null;
+
+      if (pendingAdminMedia) {
+        mediaType = pendingAdminMedia.type;
+        mediaSrc = pendingAdminMedia.src;
+      } else if (url) {
+        mediaType = /\.(mp4|webm|mov)(\?|$)/i.test(url) ? 'video' : 'image';
+        mediaSrc = url;
+      }
+
+      if (!text && !mediaSrc) return;
+
+      const ts = Date.now();
+      const msgId = 'bot_' + ts + '_' + Math.random().toString(36).slice(2, 6);
+      renderedAdminMsgs[u.key + '_' + msgId] = true;
+
+      const payload = {
+        sender: 'bot',
+        text,
+        mediaType,
+        mediaSrc,
+        ts
+      };
+
+      hub.get('messages').get(u.key).get(msgId).put(payload);
+      if (u.ip) hub.get('messages').get(ipKey(u.ip)).get(msgId).put(payload);
+
+      u.history.push({
+        ts,
+        kind: 'bot',
+        who: '🤖 ChatGPT (Ти)',
+        text,
+        mediaType,
+        mediaSrc
+      });
+      renderAdminFeed();
+
+      textInp.value = '';
+      urlInp.value = '';
+      pendingAdminMedia = null;
+      document.getElementById('attachedFileLabel').textContent = '';
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        const admin = document.getElementById('adminOverlay');
+        if (admin.classList.contains('open')) closeAdmin();
+        else requestAdminOpen();
+      } else if (e.key === 'Escape') {
+        closeAdmin();
+        document.getElementById('passOverlay').classList.remove('open');
+      }
+    });
+
+    let clicks = 0, clickTimer = null;
+    document.getElementById('brandLogo').addEventListener('click', () => {
+      clicks++;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => { clicks = 0; }, 600);
+      if (clicks >= 3) { clicks = 0; requestAdminOpen(); }
+    });
+  </script>
+</body>
+</html>
